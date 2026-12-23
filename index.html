@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sunanda</title>
+<meta name="description" content="Sunanda, embedded software engineer. A portfolio that runs on a live control loop.">
+<meta name="claude:search" content="A portfolio for an embedded software engineer where the whole page is a giant motor shaft. Choosing a section sets a target angle, and a simulated PID controller swings the page to it. Visitors can push the page, retune its gains, break it, step through a microcontroller boot and send a byte over SPI. Robot yellow, black and cobalt.">
+<style>
+@font-face{font-family:Saira;src:url(saira.woff2) format("woff2");font-weight:100 900;font-stretch:50% 125%;font-display:swap}
+:root{color-scheme:light;--ground:#ffd21f;--face:#fff;--ink:#17150c;--bar:#17150c;--trace:#2b3cff;--soft:#fff3b8;--line:#17150c}
+:root[data-theme=dark]{color-scheme:dark;--ground:#ffd21f;--face:#1d1a10;--ink:#fff8dc;--bar:#0e0c06;--trace:#8f9bff;--soft:#39331b;--line:#fff8dc}
+*{box-sizing:border-box;min-width:0}html,body{height:100%;margin:0}
+body{background:var(--ground);color:var(--ink);font:400 17px/1.5 Saira,"Trebuchet MS",sans-serif;overflow:hidden}
+h1,h2,h3,p,ol,ul{margin:0}h1,h2{font-weight:900;font-stretch:125%;letter-spacing:-.035em;line-height:.92}h2{font-size:clamp(34px,5vw,68px)}h3{font-size:21px;font-weight:800;line-height:1.2}
+p{max-width:62ch}button,input{font:inherit;color:inherit}
+button,.btn{min-height:44px;padding:8px 16px;border:2px solid var(--line);border-radius:999px;background:var(--face);color:var(--ink);font-weight:700;cursor:pointer}
+button:hover,button[aria-pressed=true]{background:var(--trace);border-color:var(--trace);color:var(--face)}
+:focus-visible{outline:3px solid var(--trace);outline-offset:3px}
+input[type=range]{width:100%;height:32px;accent-color:var(--trace);cursor:pointer}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{position:fixed;inset:0 0 auto;z-index:4;display:flex;align-items:center;justify-content:space-between;padding:8px clamp(14px,2.4vw,30px);color:#17150c;pointer-events:none}header>*{pointer-events:auto}
+header strong{font-weight:900;font-stretch:125%;font-size:20px;line-height:1.05}header small{display:block;font-size:14px;font-weight:600;font-stretch:100%}
+header button{background:#17150c;color:#ffd21f;border-color:#17150c}
+header .btns{display:flex;gap:8px}header button[aria-pressed=true]{background:#fff;color:#17150c;border-color:#17150c}
+#power{background:#d6200f;color:#fff;border:3px solid #17150c;min-width:104px}#power[aria-pressed=true]{background:#17150c;color:#ffd21f}
+#stator{position:fixed;z-index:1;left:50%;top:var(--rim);width:1px;height:1px;overflow:visible;pointer-events:none}
+.coil path{fill:none;stroke-linecap:round}.coil .hot{stroke:#fff;opacity:0}
+#disc,.sec{transition:filter .35s}.off #disc{filter:brightness(.72)}.off .sec{filter:grayscale(1) opacity(.45)}
+.pin{position:fixed;z-index:3;left:50%;top:calc(var(--rim) - 30px);translate:-50% 0;width:34px;height:42px;fill:#17150c;pointer-events:none}
+#wheel{position:fixed;left:50%;top:var(--rim);width:0;height:0;will-change:transform;transform-origin:0 var(--R);touch-action:none}
+#disc{position:absolute;left:calc(var(--R)*-1);top:0;width:calc(var(--R)*2);height:calc(var(--R)*2);display:block;cursor:grab}#disc:active{cursor:grabbing}
+.sec{position:absolute;left:0;top:0;width:0;transform-origin:0 var(--R)}
+.sec>div{position:absolute;width:min(1000px,calc(100vw - 32px));left:calc(min(1000px,100vw - 32px)/-2);top:var(--drop);height:calc(100vh - var(--rim) - var(--drop) - var(--foot));height:calc(100dvh - var(--rim) - var(--drop) - var(--foot));overflow:auto;padding:4px 6px 34px;overscroll-behavior:contain}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px clamp(24px,4vw,56px);align-items:start;margin-top:22px}
+.lead{font-size:clamp(18px,1.7vw,22px);line-height:1.38;margin-top:16px}.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}.fine{font-size:15px;margin-top:12px}
+@media(max-width:560px){header strong{display:none}header{justify-content:flex-end}}
+@media(max-width:760px){.two{grid-template-columns:1fr}}
+</style>
+<header><div><strong>Sunanda<small>Embedded software engineer</small></strong></div><div class="btns"><button id="sound" type="button" aria-pressed="false">Sound</button><button id="theme" type="button">Dark</button><button id="power" type="button" aria-pressed="false">Stop</button></div></header>
+<svg id="stator" aria-hidden="true"></svg>
+<svg class="pin" viewBox="0 0 34 42" aria-hidden="true"><path d="M0 0h34L17 42z"/></svg>
+
+<main id="wheel">
+<svg id="disc" viewBox="-1000 -1000 2000 2000" aria-hidden="true"></svg>
+
+<section class="sec" id="hello" aria-label="Hello"><div>
+<style>.name{font-size:min(19vw,190px,34vh);letter-spacing:-.055em;margin-left:-.04em}.name span{display:inline-block;transform-origin:50% -18%;will-change:transform}.hi{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:20px 48px;align-items:end;margin-top:14px}@media(max-width:760px){.hi{grid-template-columns:1fr}}</style>
+<h1 class="name" aria-label="Sunanda"><span aria-hidden="true">S</span><span aria-hidden="true">u</span><span aria-hidden="true">n</span><span aria-hidden="true">a</span><span aria-hidden="true">n</span><span aria-hidden="true">d</span><span aria-hidden="true">a</span></h1>
+<div class="hi"><div><p class="lead" style="margin:0"><strong>I write the firmware that makes machines move, and stop where they should.</strong></p><p class="lead">This page is a motor shaft. The coils above are holding it straight right now. Go on, push it. Or hit Stop and see what happens without them.</p></div>
+<div class="row" style="margin:0"><button type="button" data-push="1">Push it</button><button type="button" data-push="2.6">Push it harder</button><button type="button" data-go="1">See my experience</button></div></div>
+</div></section>
+
+<section class="sec" id="experience" aria-label="Experience"><div>
+<style>
+.time{margin-top:22px;display:grid;gap:9px}.time>div{display:grid;grid-template-columns:minmax(0,1fr);gap:2px}.time .b{height:34px;background:var(--soft);position:relative}.time .b i{position:absolute;inset:0 auto 0 var(--a);width:var(--w);background:var(--ink)}.time .now .b i{background:var(--trace)}
+.deg{margin-top:16px;max-width:none}.time p{display:flex;flex-wrap:wrap;gap:0 14px;max-width:none}.years{position:relative;height:24px;font-weight:700;font-size:15px}.years span{position:absolute}.chips{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin-top:12px}.chips li{background:var(--soft);padding:5px 13px 4px;border-radius:99px;font-weight:600}
+</style>
+<h2>Experience, drawn to scale</h2>
+<div class="time" id="time"></div>
+<p class="deg"><strong>Before that: B.Tech, Electronics and Communication Engineering.</strong> Rajeev Gandhi Memorial College of Engineering and Technology, 2018 to 2022. First class with distinction.</p>
+<div class="two"><div><h3>What I work with</h3><ul class="chips"><li>STM32 and STM32H7</li><li>Closed-loop PID control</li><li>Motors and actuators</li><li>SPI and APB buses</li><li>Clock configuration</li><li>Linker scripts</li><li>ELF and binary formats</li><li>Build optimization</li><li>GitLab</li></ul></div><div><h3>Four of them, working</h3><p style="margin-top:8px">The next four stops aren’t descriptions. They run.</p><div class="row"><button type="button" data-go="2">Control loop</button><button type="button" data-go="3">Robot arm</button><button type="button" data-go="4">Boot sequence</button><button type="button" data-go="5">SPI bus</button></div></div></div>
+</div></section>
+
+<section class="sec" id="control" aria-label="Control loop"><div>
+<style>.gain{display:grid;grid-template-columns:minmax(0,1fr) 3.2em;gap:0 14px;align-items:center;margin-top:12px}.gain span{grid-column:1/-1;line-height:1.3}.gain b{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;text-align:right}.say{background:var(--soft);padding:16px 18px;margin-top:18px;font-weight:600}.stat{display:flex;gap:28px;flex-wrap:wrap;margin-top:6px}.stat b{display:block;font-size:clamp(38px,4.6vw,60px);font-weight:900;font-stretch:115%;line-height:1;font-variant-numeric:tabular-nums}</style>
+<h2>Tune this page</h2>
+<div class="two"><div>
+<label class="gain"><span><strong>Proportional.</strong> How hard it pulls toward the target.</span><input id="kp" type="range" min="10" max="200" value="110"><b></b></label>
+<label class="gain"><span><strong>Integral.</strong> Fixes a lean that won’t go away.</span><input id="ki" type="range" min="0" max="220" value="130"><b></b></label>
+<label class="gain"><span><strong>Derivative.</strong> The brakes.</span><input id="kd" type="range" min="0" max="30" step="0.5" value="19"><b></b></label></div>
+<div><div class="stat"><span><b id="over">0%</b>overshoot</span><span><b id="settle">0.0 s</b>to settle</span></div>
+<div class="row"><button type="button" data-tune="110,130,19">Well tuned</button><button type="button" data-tune="150,60,4.5">Springy</button><button type="button" data-tune="60,0,15">No integral</button><button type="button" data-tune="60,220,0">Unstable</button></div>
+<p class="say" id="say" aria-live="polite"></p><div class="row"><button type="button" data-step="1">Give it a step</button></div></div></div>
+</div></section>
+
+<section class="sec" id="arm" aria-label="Robot arm"><div class="bench">
+<style>.sec>.bench{overflow:hidden;padding:0}.bench canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}.bench .txt{position:relative;pointer-events:none;padding:4px 6px}.bench .txt .lead{max-width:26em;margin-top:10px}.bench .row{position:absolute;left:6px;bottom:14px;margin:0}@media(max-width:650px){.bench .row{position:relative;left:0;bottom:0;margin:10px 6px 0;gap:6px}.bench .row button{padding-inline:11px;font-size:15px}.bench .txt .lead{font-size:16px}}</style>
+<canvas id="bench" role="img" aria-label="A two-joint robot arm writing on a sheet of paper"></canvas>
+<div class="txt"><h2>Draw. It copies.</h2><p class="lead">Two joints, each running the same gains as this page. Tune it badly and its handwriting goes too.</p></div>
+<div class="row"><button type="button" id="sign">Sign her name</button><button type="button" id="sloppy">Make it sloppy</button><button type="button" id="wipe">New sheet</button></div>
+</div></section>
+
+<section class="sec" id="boot" aria-label="Boot sequence"><div>
+<style>.steps{list-style:none;padding:0;display:grid;gap:6px}.steps button{width:100%;text-align:left;border-radius:8px;display:flex;justify-content:space-between;gap:12px;line-height:1.3;align-items:center}.steps button[aria-pressed=false]{text-decoration:line-through;opacity:.65}.steps button[aria-pressed=true]{background:var(--face);color:var(--ink);border-color:var(--line)}.steps .hot{background:var(--trace)!important;color:var(--face)!important}.mem{background:var(--bar);color:#fff8dc;padding:18px 20px;min-height:236px}.mem code{font:inherit;font-weight:700;display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid #6b6340}.mem .bad{color:#ff9c8f}.mem p{margin-top:14px;font-weight:600}</style>
+<h2>Before main()</h2><p class="lead">A microcontroller does quiet work before a program’s first line. Switch a step off, then press reset to see what breaks.</p>
+<div class="two"><div><ol class="steps" id="steps"></ol><div class="row"><button type="button" id="reset">Press reset</button></div></div><div class="mem" aria-live="polite"><div id="vars"></div><p id="fate">Waiting for reset.</p></div></div>
+</div></section>
+
+<section class="sec" id="spi" aria-label="SPI bus"><div>
+<style>#ch{width:96px;font-size:44px;font-weight:900;text-align:center;border:3px solid var(--line);background:var(--face);border-radius:10px;height:74px}.send{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:center;margin-top:18px}.send output{font-size:clamp(22px,3.4vw,42px);font-weight:850;font-variant-numeric:tabular-nums;letter-spacing:.02em}#wave{display:block;width:100%;height:230px;margin-top:16px}</style>
+<h2>Say it in SPI</h2><p class="lead">Type a character. Here is what crosses the wires, highest bit first.</p>
+<div class="send"><input id="ch" maxlength="1" value="S" aria-label="Character to send" autocomplete="off"><output id="bits" for="ch"></output><button type="button" id="tx">Send again</button></div>
+<svg id="wave" role="img" aria-label="Chip select, clock and data waveforms"></svg><p class="fine">SPI mode 0: the receiver reads the data line each time the clock rises.</p>
+</div></section>
+
+<section class="sec" id="contact" aria-label="Contact"><div>
+<h2>Set a new target</h2><p class="lead">Sunanda is an Embedded Software Engineer at Saatya Technology LLC, with a master’s in Electrical Engineering from the University of New Haven.</p>
+<style>.mail{display:inline-block;margin-top:24px;font-size:clamp(17px,3vw,37px);white-space:nowrap;font-weight:850;font-stretch:112%;letter-spacing:-.02em;color:inherit;text-decoration-thickness:.09em;text-underline-offset:.16em;text-decoration-color:var(--trace);overflow-wrap:anywhere}</style>
+<p><a class="mail" href="mailto:gangulasunanda2023@gmail.com">gangulasunanda2023@gmail.com</a></p>
+<div class="row"><button type="button" data-go="0">Back to the start</button><button type="button" id="spin">Spin it all the way round</button></div>
+</div></section>
+</main>
+
+<style>
+footer{position:fixed;inset:auto 0 0;z-index:5;height:var(--foot);background:var(--bar);color:#fff8dc;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 26px;align-items:center;padding:10px clamp(14px,2.4vw,30px)}
+#scope{width:100%;height:72px;display:block}footer .k{font-size:14px;font-weight:600;line-height:1.2}footer .k b{color:#ffd21f}#tele{float:right;font-variant-numeric:tabular-nums}footer .k i{font-style:normal;color:#a9b2ff}
+footer nav{display:flex;gap:6px;overflow-x:auto}footer nav button{background:none;color:#fff8dc;border-color:#6b6340;flex:none}footer nav button[aria-current=true]{background:#ffd21f;color:#17150c;border-color:#ffd21f}footer nav button:hover{border-color:#ffd21f;background:#39331b;color:#fff8dc}
+@media(max-width:900px){footer{grid-template-columns:1fr}#scope{height:46px}footer nav button{padding-inline:12px}}
+</style>
+<footer><div><div class="k"><b>Target</b> and <i>actual</i> angle of this page<span id="tele"></span></div><canvas id="scope" role="img" aria-label="Live chart of the page’s target angle and actual angle"></canvas></div><nav id="nav" aria-label="Sections"></nav></footer>
+
+<script>
+{
+const $=i=>document.getElementById(i),all=s=>[...document.querySelectorAll(s)],root=document.documentElement,calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+/* ---------- facts ---------- */
+const JOBS=[ // start and end in months from January 2023
+ ['University of New Haven, MS in Electrical Engineering','August 2023 to May 2025',7,29],['Accenture, Embedded Firmware Engineer Intern','January to June 2025',24,30],['Accenture, Embedded Software Engineer','July 2025 to May 2026',30,41],['Saatya Technology LLC, Embedded Software Engineer','since October 2026',45.8,48,1]];
+$('time').innerHTML=JOBS.map(([t,d,a,b,n])=>`<div class="${n?'now':''}"><p><strong>${t}</strong><span>${d}</span></p><div class="b"><i style="--a:${(a-6)/42*100}%;--w:${(b-a)/42*100}%"></i></div></div>`).join('')+`<div class="years">${[[12,2024],[24,2025],[36,2026]].map(([m,y])=>`<span style="left:${(m-6)/42*100}%">${y}</span>`).join('')}</div>`;
+
+/* ---------- the wheel ---------- */
+const secs=all('.sec'),NAMES=['Hello','Experience','Control loop','Robot arm','Boot','SPI','Contact'],N=secs.length,STEP=360/N,mod=i=>((i%N)+N)%N,wheel=$('wheel');
+secs.forEach((s,i)=>s.style.transform=`rotate(${i*STEP}deg)`);
+const POLES=60,pt=(a,r)=>{a=(a-90)*Math.PI/180;return(Math.cos(a)*r).toFixed(2)+' '+(Math.sin(a)*r).toFixed(2)};
+{let t='';for(let k=0;k<POLES;k++){const w=360/POLES,a=k*w,b=a+w;t+=`<path d="M${pt(a,997)}A997 997 0 0 1 ${pt(b,997)}L${pt(b,980)}A980 980 0 0 0 ${pt(a,980)}Z" fill="${k%2?'var(--trace)':'var(--line)'}"/>`}
+ for(let d=0;d<360;d+=1.5)t+=`<path d="M${pt(d,976)}L${pt(d,d%7.5?969:961)}" stroke="var(--line)" stroke-width="${d%7.5?1:2.4}"/>`;
+ $('disc').innerHTML=`<circle r="1000" fill="var(--face)"/>${t}<circle r="998" fill="none" stroke="var(--line)" stroke-width="4"/>`}
+// The stator: fixed coils in three phases. They light in turn as the shaft moves, as in a real brushless motor.
+let coils=[];
+function stator(R){const pitch=innerWidth<760?9:6.4,h=innerWidth<760?34:50,w=pitch*.33*Math.PI/180*R,n=Math.ceil(Math.asin(Math.min(1,(innerWidth/2+w*2)/R))*180/Math.PI/pitch)+1;let o='';
+ for(let k=-n;k<n;k++){const a=(k+.5)*pitch;o+=`<g class="coil" transform="translate(0 ${R}) rotate(${a.toFixed(3)}) translate(0 ${-R})"><rect x="${-w*.52}" y="${-h-16}" width="${w*1.04}" height="${h+10}" fill="#17150c"/><rect x="${-w*.95}" y="${-15}" width="${w*1.9}" height="8" rx="2" fill="#17150c"/>${[0,1,2,3].map(i=>{const y=-22-i*(h-6)/4,d=`M${-w*.78} ${y}L${w*.78} ${y-5}`;return`<path d="${d}" stroke="#a8480f" stroke-width="${(h-6)/4-1.5}"/><path class="hot" d="${d}" stroke-width="${(h-6)/4-3.5}"/>`}).join('')}</g>`}
+ $('stator').innerHTML=o;coils=[...$('stator').children].map((g,i)=>({hot:g.querySelectorAll('.hot'),phase:(i%3)*Math.PI*2/3}))}
+$('nav').innerHTML=NAMES.map((n,i)=>`<button type="button" data-go="${i}">${n}</button>`).join('');
+function size(){const w=innerWidth,small=w<760,R=small?950:Math.max(1500,w*1.15),half=Math.min(500,(w-32)/2);root.style.setProperty('--R',R+'px');root.style.setProperty('--rim',(small?120:112)+'px');stator(R);root.style.setProperty('--drop',Math.round(R-Math.sqrt(R*R-half*half)+(small?40:44))+'px');root.style.setProperty('--foot',(w<=900?142:112)+'px');fit()}
+
+/* ---------- plant and controller: one unit is one section ---------- */
+const SAFE=[110,130,19],gain={kp:110,ki:130,kd:19},LOAD=6,DRAG=.8,MAX=260;   // LOAD is a constant pull, like gravity on an arm
+let target=0,pos=0,vel=0,sum=calm?LOAD/SAFE[1]:0,held=false,peak=0,t0=0,settled=0,from=-.9,bad=0,moving=true,cur=-1,power=calm,torque=0,acc=0;
+function control(dt){const e=target-pos;if(Math.abs(e)<.4)sum=Math.max(-2.5,Math.min(2.5,sum+e*dt));const u=power?Math.max(-MAX,Math.min(MAX,gain.kp*e+gain.ki*sum-gain.kd*vel)):0;torque=u;
+ acc=power?u-LOAD-DRAG*vel:-14*(pos-target+.33)-1.5*vel;vel+=acc*dt;pos+=vel*dt}
+function setPower(on){if(calm)return;power=on;root.classList.toggle('off',!on);$('power').textContent=on?'Stop':'Start';$('power').setAttribute('aria-pressed',!on);sum=on?LOAD/Math.max(20,gain.ki):0;bad=0;t0=performance.now();moving=on;from=pos;snd.click(on)}
+function go(i,instant){let d=mod(i-target);if(d>N/2)d-=N;i=target+d;if(!power&&!calm)setPower(true);from=pos;target=i;peak=0;t0=performance.now();settled=0;moving=true;if(calm||instant){pos=i;vel=0;sum=gain.ki?LOAD/gain.ki:0}mark(mod(i));enter(secs[mod(i)].id)}
+function enter(id){if('#'+id!==location.hash)try{history.replaceState(null,'','#'+id)}catch{}if(id==='arm')arm.visit()}
+function mark(i){if(i===cur)return;cur=i;secs.forEach((s,j)=>s.inert=j!==i);all('#nav button').forEach((b,j)=>{b.setAttribute('aria-current',j===i);if(j===i){const n=$('nav');n.scrollLeft=b.offsetLeft-n.offsetLeft-n.clientWidth/2+b.offsetWidth/2}})}
+function push(k){if(!calm)vel+=k*3.1;peak=0;from=target-1;t0=performance.now();settled=0;moving=true}
+
+/* ---------- gains ---------- */
+const range={kp:$('kp'),ki:$('ki'),kd:$('kd')};
+function advice(){const{kp,ki,kd}=gain,limit=(DRAG+kd)*kp,z=(DRAG+kd)/(2*Math.sqrt(kp));
+ return ki>=limit*.98?'Unstable. Every correction arrives late and adds to the swing. The watchdog will step in.':!ki?'Steady, but look closely: it leans. Something always pulls on this wheel, and only the integral term can cancel that.':z<.4?'Springy. It gets there fast, overshoots and rings. More derivative would calm it.':z>1.5?'Sluggish. The brakes are stronger than the engine.':'Well behaved. Quick, with little overshoot.'}
+function show(){for(const k in range){range[k].value=gain[k];range[k].parentElement.querySelector('b').textContent=gain[k]}$('say').textContent=advice();all('[data-tune]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tune===`${gain.kp},${gain.ki},${gain.kd}`))}
+for(const k in range)range[k].oninput=()=>{gain[k]=+range[k].value;bad=0;show()};
+const tune=(a,note)=>{[gain.kp,gain.ki,gain.kd]=a;bad=0;show();if(note)$('say').textContent=note};
+
+/* ---------- scope ---------- */
+const cv=$('scope'),g=cv.getContext('2d'),log=[];let W=0,H=0;
+function fit(){const d=Math.min(2,devicePixelRatio||1);W=cv.clientWidth;H=cv.clientHeight;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0)}
+function scope(){log.push([target,pos]);if(log.length>420)log.shift();const lo=Math.min(...log.map(p=>Math.min(p[0],p[1]))),hi=Math.max(...log.map(p=>Math.max(p[0],p[1]))),m=(lo+hi)/2,span=Math.max(.5,hi-lo)*1.15,y=v=>H/2-(v-m)/span*H;
+ g.clearRect(0,0,W,H);for(const[k,c,w]of[[0,'#ffd21f',2],[1,'#a9b2ff',3.5]]){g.beginPath();log.forEach((p,i)=>g[i?'lineTo':'moveTo'](W-(log.length-1-i)*W/420,y(p[k])));g.strokeStyle=c;g.lineWidth=w;g.lineJoin='round';g.stroke()}}
+
+let last=performance.now();
+function frame(now){const dt=Math.max(0,Math.min(.05,(now-last)/1000));last=now;
+ if(!held&&!calm)for(let i=0;i<12;i++)control(dt/12);
+ const err=Math.abs(target-pos),dir=Math.sign(target-from)||1;
+ if(moving&&!held&&power){peak=Math.max(peak,(pos-target)*dir/Math.max(.2,Math.abs(target-from)));if(err>.02||Math.abs(vel)>.08)settled=0;else settled+=dt;if(settled>.25){moving=false;$('settle').textContent=Math.max(0,(now-t0)/1000-.25).toFixed(1)+' s'}$('over').textContent=Math.round(Math.max(0,peak)*100)+'%'}
+ bad=power&&!held&&(err>.2)&&now-t0>2600?bad+dt:Math.max(0,bad-dt*.3);
+ if(bad>2.4||(power&&err>N*1.6)){tune([...SAFE],'Watchdog reset. The loop stopped behaving, so safe gains were restored.');sum=LOAD/SAFE[1];vel*=.2;t0=now}
+ wheel.style.transform=`rotate(${(-pos*STEP).toFixed(3)}deg)`;secs.forEach((s,i)=>{const o=Math.max(0,Math.min(1,1.75-2.1*Math.abs(mod(pos-i+N/2)-N/2)));s.style.opacity=o.toFixed(2);s.style.visibility=o?'visible':'hidden'});scope();scene(dt);requestAnimationFrame(frame)}
+/* ---------- everything that reacts to the motor ---------- */
+const letters=all('.name span').map((e,i)=>({e,a:0,v:0,k:70-i*4}));let smooth=0,tick=0,was=0;
+function scene(dt){smooth+=(torque-smooth)*Math.min(1,dt*14);const spin=pos*STEP*Math.PI/180*POLES/2,amp=power?Math.min(1,.28+Math.abs(smooth)/60):0;
+ for(const c of coils){const v=Math.max(0,Math.sin(spin+c.phase+(smooth<0?Math.PI:0)))*amp;c.hot.forEach(h=>h.style.opacity=v.toFixed(2))}
+ const jolt=Math.max(-14,Math.min(14,vel-was));was=vel;if(!calm)for(const l of letters){l.v-=jolt*34;const n=4;for(let i=0;i<n;i++){l.v+=(-l.k*l.a-3.4*l.v)*dt/n;l.a+=l.v*dt/n}l.a=Math.max(-70,Math.min(70,l.a));l.e.style.transform=`rotate(${l.a.toFixed(2)}deg)`}
+ if((tick+=dt)>.12){tick=0;$('tele').textContent=power?`${Math.abs(vel*60/N).toFixed(1)} rpm`:'No power'}
+ snd.update();if(mod(target)===secs.findIndex(s=>s.id==='arm'))arm.step(dt)}
+const snd={ac:null,on:false,start(){const A=window.AudioContext||window.webkitAudioContext;if(!A)return;if(!this.ac){const c=this.ac=new A(),g=this.g=c.createGain(),f=this.f=c.createBiquadFilter();g.gain.value=0;f.type='lowpass';f.frequency.value=700;this.o=[c.createOscillator(),c.createOscillator()];this.o[0].type='sawtooth';this.o[1].type='triangle';this.o.forEach(o=>{o.connect(f);o.start()});f.connect(g).connect(c.destination)}this.ac.resume?.()},
+ update(){if(!this.ac)return;const t=this.ac.currentTime,v=Math.min(9,Math.abs(vel));this.g.gain.setTargetAtTime(this.on&&power?.006+Math.min(.06,v*.022):0,t,.05);this.o[0].frequency.setTargetAtTime(58+v*95,t,.04);this.o[1].frequency.setTargetAtTime(116+v*190,t,.04)},
+ click(up){if(!this.on||!this.ac)return;const c=this.ac,t=c.currentTime,o=c.createOscillator(),g=c.createGain();o.frequency.setValueAtTime(up?120:190,t);o.frequency.exponentialRampToValueAtTime(up?420:45,t+.22);g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.26);o.connect(g).connect(c.destination);o.start(t);o.stop(t+.28)}};
+$('sound').onclick=()=>{snd.on=!snd.on;snd.start();$('sound').setAttribute('aria-pressed',snd.on);snd.click(true)};
+$('power').onclick=()=>setPower(!power);
+$('spin').onclick=()=>{if(calm)return go(0);if(!power)setPower(true);from=pos;target+=N+1;peak=0;t0=performance.now();settled=0;moving=true;mark(mod(target));enter(secs[mod(target)].id)};
+
+/* ---------- robot arm: inverse kinematics for the pen, one controller per joint ---------- */
+const arm=(()=>{const cv=$('bench'),g=cv.getContext('2d');let W=0,H=0,L=0,B=[0,0],paper=[0,0,0,0],q=[0,0],v=[0,0],n=[0,0],plan=[],ink=[],at=0,pen=null,auto=false,seen=false,drawing=false,want=null;
+ const GLYPH={S:['M34 14C30 4 8 4 8 16C8 30 34 26 34 42C34 56 10 58 6 46',42],u:['M6 24V44C6 60 30 60 30 44M30 24V56',38],n:['M6 24V56M6 40C8 20 30 20 30 38V56',38],a:['M30 36C26 20 6 22 6 40C6 58 26 60 30 44M30 24V56',38],d:['M30 36C26 20 6 22 6 40C6 58 26 60 30 44M30 4V56',38]};
+ function fit(){const w=cv.clientWidth,h=cv.clientHeight,d=Math.min(2,devicePixelRatio||1);if(!w||(w===W&&h===H))return;W=w;H=h;cv.width=w*d;cv.height=h*d;g.setTransform(d,0,0,d,0,0);const small=w<620,row=cv.parentElement.querySelector('.row'),top=small?row.offsetTop+row.offsetHeight+12:Math.min(h*.36,150);
+  paper=[6,top,small?w-12:Math.min(540,w*.55),Math.max(80,h-top-(small?64:74))];B=[small?w*.62:Math.min(w-90,paper[2]+120),h-(small?22:30)];L=Math.hypot(B[0]-paper[0],B[1]-paper[1])/1.92;ink=[];plan=[];q=solve([paper[0]+paper[2]*.9,paper[1]+20]);v=[0,0];n=[0,0];want=tip()}
+ function solve(p){const x=p[0]-B[0],y=p[1]-B[1],d=Math.min(L*1.995,Math.max(L*.12,Math.hypot(x,y))),a=Math.atan2(y,x),e=Math.acos(d/(2*L))*(W<620?-1:1);return[a+e,-2*e]}
+ const elbow=()=>[B[0]+Math.cos(q[0])*L,B[1]+Math.sin(q[0])*L],tip=()=>{const e=elbow();return[e[0]+Math.cos(q[0]+q[1])*L,e[1]+Math.sin(q[0]+q[1])*L]};
+ function sign(){fit();if(!W)return;ink=[];pen=null;plan=[];at=0;auto=true;const total=[...'Sunanda'].reduce((a,c)=>a+GLYPH[c][1],0),k=Math.min((paper[2]-44)/total,(paper[3]-24)/60);let x=paper[0]+(paper[2]-total*k)/2,y=paper[1]+(paper[3]-60*k)/2;const p=document.createElementNS('http://www.w3.org/2000/svg','path');
+  for(const c of'Sunanda')for(const part of GLYPH[c][0].split(/(?=M)/)){p.setAttribute('d',part);const len=p.getTotalLength();for(let i=0;i<=len;i+=1.2){const o=p.getPointAtLength(i);plan.push([x+o.x*k,y+o.y*k,i>0])}if(c&&part===GLYPH[c][0].split(/(?=M)/).at(-1))x+=GLYPH[c][1]*k}
+  plan.push(W<620?[paper[0]+paper[2]-4,paper[1]+2,false]:[paper[0]+paper[2]+14,paper[1]+paper[3]-6,false]);   // park clear of the name
+  if(calm){ink=plan.map(a=>[...a]);plan=[]}}
+ const s=2.6;let old=[0,0];   // the arm is lighter than the page, so it runs the same loop faster
+ function joint(i,ref,dt){let rv=Math.atan2(Math.sin(ref-old[i]),Math.cos(ref-old[i]))/dt;old[i]=ref;if(Math.abs(rv)>12)rv=0;let e=Math.atan2(Math.sin(ref-q[i]),Math.cos(ref-q[i]));if(Math.abs(e)<.4)n[i]=Math.max(-1,Math.min(1,n[i]+e*dt));const a=s*s*gain.kp*e+s*s*s*gain.ki*n[i]+s*gain.kd*(rv-v[i])-s*s*(i?2:3)-s*DRAG*v[i];v[i]=Math.max(-26,Math.min(26,v[i]+a*dt));q[i]+=v[i]*dt}
+ function step(dt){fit();if(!W)return;const N2=20,h=dt/N2;for(let k=0;k<N2;k++){let down=false;
+   if(at<plan.length){const speed=auto?Math.max(150,paper[2]*.62):520;let left=speed*h;while(left>0&&at<plan.length){const t=plan[at],d=Math.hypot(t[0]-want[0],t[1]-want[1]);if(d<=left){want=[t[0],t[1]];left-=d;down=t[2];at++}else{want=[want[0]+(t[0]-want[0])*left/d,want[1]+(t[1]-want[1])*left/d];down=t[2];left=0}}}
+   if(!calm){const r=solve(want);joint(0,r[0],h);joint(1,r[1],h)}else q=solve(want);
+   if(k%4===3){const t=tip();if(down)ink.push([t[0],t[1],!!pen]);pen=down?t:null}}
+  if(ink.length>9000)ink.splice(0,2000);draw()}
+ function draw(){const c=getComputedStyle(root),I=c.getPropertyValue('--line'),F=c.getPropertyValue('--face'),S=c.getPropertyValue('--soft'),T=c.getPropertyValue('--trace');g.clearRect(0,0,W,H);g.lineCap=g.lineJoin='round';
+  g.fillStyle=S;g.fillRect(...paper);
+  g.beginPath();plan.forEach((p,i)=>g[p[2]&&i?'lineTo':'moveTo'](p[0],p[1]));g.strokeStyle=I;g.globalAlpha=.16;g.lineWidth=2;g.stroke();g.globalAlpha=1;
+  g.beginPath();ink.forEach((p,i)=>g[p[2]&&i?'lineTo':'moveTo'](p[0],p[1]));g.strokeStyle=T;g.lineWidth=W<620?4:6;g.stroke();
+  const e=elbow(),t=tip(),big=W<620?.62:1,bar=(a,b,w)=>{for(const[k,col]of[[w+7,'#17150c'],[w,'#ffd21f']]){g.beginPath();g.moveTo(...a);g.lineTo(...b);g.lineWidth=k*big;g.strokeStyle=col;g.stroke()}},dot=(p,r1,col)=>{g.beginPath();g.arc(p[0],p[1],r1*big,0,7);g.fillStyle=col;g.fill()};
+  g.fillStyle='#17150c';g.fillRect(B[0]-52*big,B[1],104*big,H-B[1]);bar(B,e,34);bar(e,t,22);
+  for(const[p,r1,a]of[[B,30,q[0]],[e,22,q[0]+q[1]]]){dot(p,r1,'#17150c');dot(p,r1*.6,'#fff');g.beginPath();g.moveTo(...p);g.lineTo(p[0]+Math.cos(a)*r1*.56*big,p[1]+Math.sin(a)*r1*.56*big);g.lineWidth=4*big;g.strokeStyle='#d6200f';g.stroke()}dot(t,9,'#17150c');dot(t,5,T)}
+ const xy=e=>{const b=cv.getBoundingClientRect();return[Math.max(paper[0]+4,Math.min(paper[0]+paper[2]-4,(e.clientX-b.left)/b.width*W)),Math.max(paper[1]+4,Math.min(paper[1]+paper[3]-4,(e.clientY-b.top)/b.height*H))]};
+ cv.addEventListener('pointerdown',e=>{e.stopPropagation();cv.setPointerCapture(e.pointerId);if(auto){auto=false;ink=[];plan=[];at=0}drawing=true;plan.push([...xy(e),false])});
+ cv.addEventListener('pointermove',e=>{if(!drawing)return;const p=xy(e),l=plan.at(-1);if(Math.hypot(p[0]-l[0],p[1]-l[1])>3)plan.push([...p,true]);if(calm){ink=plan.map(a=>[...a]);want=p;step(0)}});
+ for(const t of['pointerup','pointercancel'])cv.addEventListener(t,()=>drawing=false);
+ $('sign').onclick=()=>{tune([...SAFE]);sign()};$('sloppy').onclick=()=>{tune([120,90,1.2]);sign()};$('wipe').onclick=()=>{ink=[];plan=[];at=0;pen=null;auto=false};
+ return{step,visit(){if(!seen){seen=true;setTimeout(()=>{sign();if(calm)step(0)},calm?50:900)}else if(calm)setTimeout(()=>step(0),50)},resize(){W=0},get ink(){return ink.length},get left(){return plan.length-at},get tip(){return tip()},get err(){return Math.hypot(tip()[0]-want[0],tip()[1]-want[1])}}})();
+
+
+/* ---------- input ---------- */
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.go)go(+d.go);else if(d.push){if(!power)setPower(true);push(+d.push*(Math.random()<.5?-1:1))}else if(d.tune){tune(d.tune.split(',').map(Number));push(.9)}else if(d.step){const back=target;go(back-1<0?back+1:back-1);mark(mod(back));setTimeout(()=>go(back),700)}});
+addEventListener('keydown',e=>{if(/INPUT/.test(e.target.tagName))return;if(e.key==='ArrowRight'||e.key==='PageDown')go(target+1);else if(e.key==='ArrowLeft'||e.key==='PageUp')go(target-1);else return;e.preventDefault()});
+{let x=0,p0=0,vx=0,lx=0,lt=0,id=null;const R=()=>parseFloat(getComputedStyle(root).getPropertyValue('--R'))*STEP*Math.PI/180;
+ const dn=e=>{if(e.target.closest('button,input,label,a')||(e.target.id==='bench')||(e.pointerType==='mouse'&&!e.target.closest('#disc,.sec')))return;id=e.pointerId;x=lx=e.clientX;p0=pos;lt=e.timeStamp;vx=0};
+ wheel.addEventListener('pointerdown',dn);
+ addEventListener('pointermove',e=>{if(e.pointerId!==id||calm)return;const dx=e.clientX-x;if(!held&&Math.abs(dx)<12)return;held=true;pos=p0-dx/R();const dt=Math.max(1,e.timeStamp-lt);vx=mixv(vx,-(e.clientX-lx)/R()/dt*1000);lx=e.clientX;lt=e.timeStamp});
+ const mixv=(a,b)=>a*.6+b*.4,up=e=>{if(e.pointerId!==id)return;id=null;if(!held)return;held=false;vel=Math.max(-9,Math.min(9,vx));const near=Math.round(pos+vel*.16);go(Math.abs(near-target)>1?target+Math.sign(near-target):near)};addEventListener('pointerup',up);addEventListener('pointercancel',up)}
+{let acc=0,cool=0;addEventListener('wheel',e=>{const b=secs[mod(target)].firstElementChild,d=e.deltaY||e.deltaX,room=d>0?b.scrollHeight-b.clientHeight-b.scrollTop>2:b.scrollTop>2;if(room||e.timeStamp<cool){acc=0;return}acc+=d;if(Math.abs(acc)>130){go(target+Math.sign(acc));acc=0;cool=e.timeStamp+750}},{passive:true})}
+const setTheme=t=>{root.dataset.theme=t;$('theme').textContent=t==='dark'?'Light':'Dark';try{localStorage.setItem('theme',t)}catch{}};
+$('theme').onclick=()=>setTheme(root.dataset.theme==='dark'?'light':'dark');
+{let t=root.dataset.theme;try{t=localStorage.getItem('theme')||t}catch{}t=t||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');root.dataset.theme=t;$('theme').textContent=t==='dark'?'Light':'Dark'}
+
+/* ---------- boot sequence ---------- */
+const BOOT=[['Set the stack pointer',1],['Set up the system and clocks',1],['Copy starting values into RAM',1],['Clear the rest of RAM to zero',1],['Call main()',1]],on=BOOT.map(()=>true);let busy=0;
+const stepsUI=hot=>$('steps').innerHTML=BOOT.map(([n],i)=>`<li><button type="button" data-boot="${i}" aria-pressed="${on[i]}" class="${hot===i?'hot':''}"><span>${n}</span><span>${on[i]?'On':'Off'}</span></button></li>`).join('');
+const vars=(a,b,x,y)=>$('vars').innerHTML=`<code><span>int speed = 120;</span><span class="${x?'bad':''}">${a}</span></code><code><span>int faults;</span><span class="${y?'bad':''}">${b}</span></code>`;
+$('steps').onclick=e=>{const b=e.target.closest('[data-boot]');if(!b)return;const i=+b.dataset.boot;on[i]=!on[i];stepsUI();$('steps').querySelector(`[data-boot="${i}"]`).focus()};
+$('reset').onclick=async()=>{const me=++busy,junk=()=>'0x'+Math.floor(Math.random()*0xffffffff).toString(16).toUpperCase().padStart(8,'0');let a=junk(),b=junk();vars(a,b,1,1);$('fate').textContent='Reset. RAM holds leftovers.';
+ for(let i=0;i<BOOT.length;i++){if(!calm)await new Promise(r=>setTimeout(r,480));if(me!==busy)return;if(!on[i]){if(i===0){stepsUI();$('fate').textContent='No valid stack. The first function call has nowhere to save its place, and the chip faults.';return}continue}stepsUI(i);if(i===2)a='120';if(i===3)b='0';vars(a,b,!on[2]||i<2,!on[3]||i<3)}
+ stepsUI();$('fate').textContent=!on[4]?'Everything is ready, but main() never runs. A very tidy brick.':!on[2]?'main() runs, but speed holds garbage instead of 120. Imagine that driving a motor.':!on[3]?'main() runs, but faults starts with junk, so the code sees errors that never happened.':!on[1]?'main() runs on the default clock. Anything timed for the faster one is now wrong.':'main() runs with clean, correct memory.'};
+stepsUI();vars('unknown','unknown');
+
+/* ---------- SPI ---------- */
+let sent=0;
+function wave(p=1){const s=$('wave'),w=s.clientWidth||600,h=230,c=($('ch').value||' ').codePointAt(0)&255,b=[...c.toString(2).padStart(8,'0')],L=w<500?46:62,u=(w-L-8)/9.4,x=i=>L+u*(i+.7);$('bits').textContent=b.join('')+'  0x'+c.toString(16).toUpperCase().padStart(2,'0');
+ let cs=`M${L} 20H${L+u*.35}V52H${x(8)+u*.35}V20H${w-4}`,ck=`M${L} 122`,da=`M${L} 192`;b.forEach((v,i)=>{ck+=`H${x(i)+u*.5}V90H${x(i+1)}V122`;const y=v==='1'?160:192;da+=`H${x(i)}V${y}`});ck+=`H${w-4}`;da+=`H${x(8)}V192H${w-4}`;
+ s.setAttribute('viewBox',`0 0 ${w} ${h}`);s.innerHTML=`<clipPath id="cp"><rect width="${L+(w-L)*p}" height="${h}"/></clipPath>${[['Select',42],['Clock',112],['Data',182]].map(([t,y])=>`<text x="0" y="${y}" fill="var(--ink)" font-weight="700" font-size="${w<500?14:16}">${t}</text>`).join('')}<g clip-path="url(#cp)" fill="none" stroke-width="4" stroke-linejoin="round">${b.map((v,i)=>`<path d="M${x(i)+u*.5} 84V200" stroke="var(--ground)" stroke-width="${Math.max(3,u*.14)}"/>`).join('')}<path d="${cs}" stroke="var(--ink)"/><path d="${ck}" stroke="var(--ink)"/><path d="${da}" stroke="var(--trace)" stroke-width="5"/>${b.map((v,i)=>`<text x="${x(i)+u*.5}" y="222" text-anchor="middle" fill="var(--ink)" stroke="none" font-weight="800" font-size="18">${v}</text>`).join('')}</g>`}
+function send(){const me=++sent,t=performance.now();if(calm)return wave();const f=n=>{if(me!==sent)return;const p=Math.min(1,(n-t)/1300);wave(Math.max(0,p));if(p<1)requestAnimationFrame(f)};requestAnimationFrame(f)}
+$('ch').oninput=send;$('ch').onfocus=e=>e.target.select();$('tx').onclick=send;
+
+addEventListener('resize',()=>{size();wave();arm.resize()});size();show();wave();
+const start=Math.max(0,secs.findIndex(s=>'#'+s.id===location.hash));target=start;mark(start);pos=from=calm?start:start-.62;
+// power-on: the page hangs limp, then the coils take hold
+if(calm)enter(secs[start].id);else{root.classList.add('off');setTimeout(()=>{if(!power)setPower(true);enter(secs[mod(target)].id)},850)}
+addEventListener('hashchange',()=>{const i=secs.findIndex(s=>'#'+s.id===location.hash);if(i>=0&&i!==mod(target))go(i)});
+window.loop={arm,setPower,tune,get power(){return power},get letters(){return letters.map(l=>l.a)},get pos(){return pos},get target(){return target},gain,go,push};
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
