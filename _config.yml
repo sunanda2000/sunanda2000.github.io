@@ -1,0 +1,2 @@
+# Keep repository-only files off the published site.
+exclude: [tests, node_modules, package.json, package-lock.json, README.md]
